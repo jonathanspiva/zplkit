@@ -163,6 +163,17 @@ public struct TextBlock: ZPLElement, Equatable, Hashable {
         return copy
     }
 
+    /// Encodes backslashes and newlines for `^FB` field data.
+    ///
+    /// There, backslash introduces escape sequences (`\&`, `\(`, `\\`), so
+    /// literal backslashes are doubled BEFORE inserting `\&` line breaks.
+    static func escapingBlockText(_ text: String) -> String {
+        text
+            .replacingAll("\\", with: "\\\\")
+            .replacingAll("\r\n", with: "\n")
+            .replacingAll("\n", with: "\\&")
+    }
+
     public func render(context: ZPLRenderContext) -> String {
         let pos = position.resolve(dpi: context.dpi)
         let width = blockWidth.resolve(dpi: context.dpi)
@@ -171,13 +182,7 @@ public struct TextBlock: ZPLElement, Equatable, Hashable {
         let spacing = lineSpacing.resolve(dpi: context.dpi)
         let indent = hangingIndent.resolve(dpi: context.dpi)
 
-        // In ^FB field data, backslash introduces escape sequences (\&, \(, \\),
-        // so literal backslashes must be doubled BEFORE inserting \& line breaks.
-        let textWithLineBreaks = text
-            .replacingAll("\\", with: "\\\\")
-            .replacingAll("\r\n", with: "\n")
-            .replacingAll("\n", with: "\\&")
-        let (needsHex, escapedText) = escapeZPLFieldData(textWithLineBreaks)
+        let (needsHex, escapedText) = escapeZPLFieldData(Self.escapingBlockText(text))
 
         let positionCommand = useBaselinePosition ? "^FT" : "^FO"
         var result = "\(positionCommand)\(pos.x),\(pos.y)"

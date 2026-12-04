@@ -5,6 +5,27 @@ All notable changes to ZPLKit will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.2] - 2026-12-03
+
+**Template substitution fix.** Values passed to
+`render(substituting:prettyPrint:)` are now encoded the same way as values
+passed to an element's initializer. No API changes. Output changes only where a
+value needs escaping or lands in a field that handles it specially.
+
+### Fixed
+
+- A substituted value containing `_`, `^`, `~`, a control character or any
+  non-ASCII text printed as literal escape codes (`AB_12` came out as
+  `AB_5F12`, `Jürgen` as `J_C3_BCrgen`), in text and inside barcodes alike,
+  because the field never switched into `^FH` hex mode. The affected field now
+  does, and the label selects `^CI28` when a value is non-ASCII.
+- A newline substituted into a `TextBlock` is now a line break, and a backslash
+  prints as a backslash.
+- A comma substituted into a `SerialNumber` is stripped, as the initializer
+  already did, so it can no longer shift the `^SN` parameters.
+- A literal `{{` earlier in a label no longer stops a later placeholder from
+  being substituted, and `{{{name}}}` now substitutes inside the outer braces.
+
 ## [1.2.1] - 2026-11-20
 
 **Maintenance release: no API or behavior changes.** Checked against the
@@ -790,6 +811,11 @@ These affect anyone who built against pre-release code:
 - Added a rotation fixture; there was no coverage of field orientation at all,
   which is why the rotated-field anchoring bug went unseen.
 
+[1.2.1]: https://github.com/jonathanspiva/zplkit/releases/tag/v1.2.1
+[1.2.0]: https://github.com/jonathanspiva/zplkit/releases/tag/v1.2.0
+[1.1.0]: https://github.com/jonathanspiva/zplkit/releases/tag/v1.1.0
+[1.0.6]: https://github.com/jonathanspiva/zplkit/releases/tag/v1.0.6
+[1.2.2]: https://github.com/jonathanspiva/zplkit/releases/tag/v1.2.2
 [1.2.1]: https://github.com/jonathanspiva/zplkit/releases/tag/v1.2.1
 [1.2.0]: https://github.com/jonathanspiva/zplkit/releases/tag/v1.2.0
 [1.1.0]: https://github.com/jonathanspiva/zplkit/releases/tag/v1.1.0
