@@ -65,11 +65,11 @@ swift run BarcodePrintTest --help
 The test suite uses the **Swift Testing** framework (`@Test`, `#expect`, `#require`, `@Suite`), not XCTest. New tests must be written in that style. Prefer `@Test(arguments:)` parameterized tables for repetitive cases, and `@Test(.disabled("reason"))` for tracked skips.
 
 > **A green `swift test` does not mean the suite ran.** Check the reported test
-> counts, not the exit code. The package has **712 tests** in 83 suites:
-> ZPLKitTests 190, ZPLKitRendererTests 163, ZPLKitPrinterTests 245,
+> counts, not the exit code. The package has **751 tests** in 86 suites:
+> ZPLKitTests 202, ZPLKitRendererTests 179, ZPLKitPrinterTests 256,
 > ZPLKitVerifierTests 114. On Linux only the core target builds, so a Linux run
-> reports 184 (ZPLKitTests minus the six CoreGraphics-gated `Graphic` cases).
-> WebAssembly reports the same 184, running under the WasmKit runtime bundled
+> reports 196 (ZPLKitTests minus the six CoreGraphics-gated `Graphic` cases).
+> WebAssembly reports the same 196, running under the WasmKit runtime bundled
 > with the toolchain.
 >
 > **The core must stay free of Foundation.** `Sources/ZPLKit` is the only

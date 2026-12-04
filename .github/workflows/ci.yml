@@ -257,7 +257,7 @@ jobs:
           # CoreGraphics-gated Graphic element never compiles here). The
           # per-module coverage floors run in the self-hosted build-and-test
           # job, which builds every module. Pinned to the last known total.
-          ./Scripts/check-test-output.sh "$log" 184
+          ./Scripts/check-test-output.sh "$log" 196
 
       # Building the target proves it compiles; this proves a Linux consumer can
       # actually depend on the product and get correct ZPL out. The expected

@@ -292,7 +292,7 @@ Two further caveats about commands that *are* implemented:
   Linux server, but not preview, verify, or send them.
 
   **Linux and WebAssembly** are supported and tested. `ZPLKit` builds and its
-  184-test suite runs on both, CI checks them on every push, and the generated
+  196-test suite runs on both, CI checks them on every push, and the generated
   ZPL is byte-identical to macOS. The Linux job additionally builds a separate
   consumer package and compares its output, which is what proves the library is
   actually linkable by a downstream package rather than merely self-consistent.

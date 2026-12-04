@@ -206,96 +206,23 @@ public struct ZPLLabel: Sendable {
     /// ])
     /// ```
     ///
+    /// Each value is encoded as if it had been passed to the element's
+    /// initializer: control characters (`^`, `~`, `_`) and non-ASCII text are
+    /// hex-escaped (adding `^FH`, and `^CI28` where needed), newlines become
+    /// line breaks inside a ``TextBlock``, and `>` stays literal inside a
+    /// ``Barcode128``. A value can therefore never inject ZPL commands.
+    ///
+    /// Initializer validation does not run on substituted values, so check
+    /// values destined for a restricted symbology such as ``Barcode128``.
+    ///
     /// - Parameters:
     ///   - substitutions: A dictionary mapping variable names to values.
     ///     Keys should not include the `{{}}` delimiters.
     ///   - prettyPrint: If `true`, adds newlines between commands for readability.
     /// - Returns: The ZPL string with all variables substituted.
     public func render(substituting substitutions: [String: String], prettyPrint: Bool = false) -> String {
-        let zpl = render(prettyPrint: prettyPrint)
-
-        // Substituted values are escaped so that ZPL control characters in the
-        // value (`^`, `~`, `_`) and injection sequences like `^XZ` are rendered
-        // inert (hex-escaped to `_XX`) rather than corrupting the command stream.
-        //
-        // Limitation: substitution runs on already-rendered ZPL, so we cannot
-        // retroactively insert a `^FH` directive in front of a field that didn't
-        // already enable hex mode. If a substituted value contains special
-        // characters and lands in a field that was NOT emitted with `^FH`, the
-        // printer will render the literal `_XX` escape sequence rather than the
-        // original character. This is a fidelity tradeoff that keeps injected
-        // values safe. For full-fidelity special characters, supply the value at
-        // element-construction time (e.g. `Text(value, ...)`) instead of via
-        // post-render substitution.
-        //
-        // Substitution runs in a single left-to-right pass so a substituted
-        // VALUE is never re-scanned: a value containing "{{otherKey}}" stays
-        // literal instead of being expanded by a later replacement (which would
-        // let one substitution inject another's data).
-        // Two escapings per value. Inside a Code 128 field a literal `>` is an
-        // invocation code (subset/function switch), so `Barcode128`'s
-        // constructor path rewrites it to `>0` BEFORE hex-escaping. Substitution
-        // has to match that, or `Barcode128("{{sku}}")` — the exact pattern this
-        // API's own documentation promotes — silently encodes a symbol that
-        // scans as something else: substituting "PRICE>5" produced a barcode
-        // reading "PRICE". Escape order matters and mirrors Barcode128.render.
-        var lookup: [String: String] = [:]
-        var code128Lookup: [String: String] = [:]
-        for (key, value) in substitutions {
-            let escapedValue = escapeZPLFieldData(value).escaped
-            let code128Value = escapeZPLFieldData(
-                value.replacingAll(">", with: ">0")
-            ).escaped
-            lookup["{{\(key)}}"] = escapedValue
-            code128Lookup["{{\(key)}}"] = code128Value
-            // The placeholder may have been emitted inside a field that escaped
-            // special characters (e.g. an underscore in the key becomes `_5F`),
-            // so match both the raw and the rendered/escaped form of the key.
-            let escapedKey = escapeZPLFieldData(key).escaped
-            if escapedKey != key {
-                lookup["{{\(escapedKey)}}"] = escapedValue
-                code128Lookup["{{\(escapedKey)}}"] = code128Value
-            }
-        }
-
-        var result = ""
-        result.reserveCapacity(zpl.count)
-        var remainder = Substring(zpl)
-        var inCode128Field = false
-        while let start = remainder.firstRange(of: "{{"),
-              let end = remainder[start.upperBound...].firstRange(of: "}}") {
-            let token = String(remainder[start.lowerBound..<end.upperBound])
-            let chunk = remainder[..<start.lowerBound]
-            // The commands since the last placeholder decide which field this
-            // one landed in.
-            Self.updateCode128FieldState(scanning: chunk, into: &inCode128Field)
-            result += chunk
-            let table = inCode128Field ? code128Lookup : lookup
-            result += table[token] ?? token
-            remainder = remainder[end.upperBound...]
-        }
-        result += remainder
-        return result
-    }
-
-    /// Tracks whether rendering is currently inside a `^BC` (Code 128) field.
-    ///
-    /// A field runs from its barcode command to the next `^FS`, so `^BC` opens
-    /// the state and `^FS` closes it. `^XA`/`^XZ` reset it as a backstop for
-    /// malformed input.
-    private static func updateCode128FieldState(scanning chunk: Substring, into state: inout Bool) {
-        var index = chunk.startIndex
-        while let caret = chunk[index...].firstIndex(of: "^") {
-            let rest = chunk[caret...]
-            if rest.hasPrefix("^BC") {
-                state = true
-            } else if rest.hasPrefix("^FS") || rest.hasPrefix("^XA") || rest.hasPrefix("^XZ") {
-                state = false
-            }
-            guard let next = chunk.index(caret, offsetBy: 1, limitedBy: chunk.endIndex),
-                  next < chunk.endIndex else { return }
-            index = next
-        }
+        let substitution = TemplateSubstitution(substitutions)
+        return render(prettyPrint: prettyPrint, transform: substitution.apply(to:))
     }
 
     /// Renders the label to a ZPL string.
@@ -304,6 +231,12 @@ public struct ZPLLabel: Sendable {
     ///   for readability. Default is `false` for compact output.
     /// - Returns: The ZPL string representation of this label.
     public func render(prettyPrint: Bool = false) -> String {
+        render(prettyPrint: prettyPrint, transform: { $0 })
+    }
+
+    /// Renders the label, passing each element's commands through `transform`
+    /// before anything that depends on their content (such as `^CI28`).
+    private func render(prettyPrint: Bool, transform: (String) -> String) -> String {
         let separator = prettyPrint ? "\n" : ""
         // Clamp to at least 1 dot: ^PW0/^LL0 (or negative values from a
         // negative width/height) are out-of-range parameters whose handling
@@ -365,7 +298,7 @@ public struct ZPLLabel: Sendable {
         // Render all elements
         var elementCommands: [String] = []
         for element in elements {
-            elementCommands.append(element.render(context: context))
+            elementCommands.append(transform(element.render(context: context)))
         }
 
         // Non-ASCII data is emitted as hex-escaped UTF-8 bytes (e.g. `_C3_A9`

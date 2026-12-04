@@ -105,6 +105,11 @@ public struct Barcode128: ZPLElement, Equatable, Hashable {
         return copy
     }
 
+    /// Rewrites literal `>` so it is not read as an invocation code.
+    static func escapingInvocationCodes(_ data: String) -> String {
+        data.replacingAll(">", with: ">0")
+    }
+
     public func render(context: ZPLRenderContext) -> String {
         let pos = position.resolve(dpi: context.dpi)
         let height = barcodeHeight.resolve(dpi: context.dpi)
@@ -121,7 +126,7 @@ public struct Barcode128: ZPLElement, Equatable, Hashable {
         // never touches `>` or digits, so the two transforms don't interfere.
         // Verified on hardware (ZM400 V53, GX420t V56, 2026-07-23): raw "PRICE>5"
         // decodes to "PRICE"; the escaped form decodes to "PRICE>5".
-        let invocationSafe = data.replacingAll(">", with: ">0")
+        let invocationSafe = Self.escapingInvocationCodes(data)
         let (needsHex, escapedData) = escapeZPLFieldData(invocationSafe)
 
         var result = "^FO\(pos.x),\(pos.y)"
